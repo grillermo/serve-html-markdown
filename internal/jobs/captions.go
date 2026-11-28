@@ -289,10 +289,24 @@ func publish(ctx context.Context, d VideoDeps, log *slog.Logger, v *store.Twitte
 		log.Error("page written but not recorded in served_files", "file", filename, "err", err)
 	}
 	link := publishedLink(d.Host, filename)
-	log.Info("wrote the page, pushing the link to rulinky", "link", link)
-	rulinkyID, err := d.Rulinky.CreateLink(ctx, link, summary.Title)
-	if err != nil {
-		return captionsFailed(ctx, d, log, v.ID, err)
+	var rulinkyID string
+	if v.Destination == store.DestinationArticles {
+		log.Info("wrote the page, pushing the summary to the articles inbox", "link", link)
+		articles := d.Articles
+		if articles == nil {
+			articles = NewArticlesPublisher("", "")
+		}
+		if err := articles.Push(ctx, video.Article{
+			EventID: fmt.Sprintf("video_%d", v.ID), Title: summary.Title, Author: videoAuthor(v.SourceURL),
+			SourceURL: v.SourceURL, HTML: summary.SummaryHTML, SentAt: d.Now(),
+		}); err != nil {
+			return captionsFailed(ctx, d, log, v.ID, err)
+		}
+	} else {
+		log.Info("wrote the page, pushing the link to rulinky", "link", link)
+		if rulinkyID, err = d.Rulinky.CreateLink(ctx, link, summary.Title); err != nil {
+			return captionsFailed(ctx, d, log, v.ID, err)
+		}
 	}
 
 	changes := store.TwitterVideoChanges{Status: new("done"), HTMLFilename: &filename}
@@ -307,4 +321,13 @@ func publish(ctx context.Context, d VideoDeps, log *slog.Logger, v *store.Twitte
 	log.Info("done", "link", link, "rulinky_id", rulinkyID)
 	d.success(ctx, msgPublished(v.ID, link))
 	return nil
+}
+
+// videoAuthor is the "author" of a summary in the articles inbox, which files
+// articles by author: the platform the video came from.
+func videoAuthor(sourceURL string) string {
+	if video.YoutubeVideoID(sourceURL) != "" {
+		return "YouTube"
+	}
+	return "X"
 }

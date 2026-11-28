@@ -543,3 +543,38 @@ func TestVideoSummaryEnqueuesEvenIfTheClientLeft(t *testing.T) {
 		}
 	}
 }
+
+func TestVideoSummaryStoresTheDestination(t *testing.T) {
+	e := newVideoEnv(t, false)
+	rec := e.postJSON("/summarize-video", `{"url":"https://youtu.be/KpILHX2D-AA","destination":"articles"}`)
+	mustCode(t, rec, 202)
+	id := idOf(t, rec)
+	if v := e.load(t, id); v.Destination != store.DestinationArticles {
+		t.Fatalf("destination %q", v.Destination)
+	}
+	// Resubmitting without one goes back to Rulinky: the latest submission decides.
+	mustCode(t, e.submit("https://youtu.be/KpILHX2D-AA"), 202)
+	if v := e.load(t, id); v.Destination != store.DestinationRulinky {
+		t.Fatalf("destination %q", v.Destination)
+	}
+}
+
+func TestVideoSummaryDestinationLeavesTheTweetLeaseAlone(t *testing.T) {
+	e := newVideoEnv(t, false)
+	existing := e.create(t, store.NewTwitterVideo{SourceURL: "https://x.com/a/status/7", Status: "failed"}, store.TwitterVideoChanges{})
+	mustCode(t, e.postJSON("/summarize-video", `{"url":"https://x.com/a/status/7","destination":"articles"}`), 202)
+	after := e.load(t, existing.ID)
+	if after.Destination != store.DestinationArticles || !after.UpdatedAt.Equal(existing.UpdatedAt) {
+		t.Fatalf("%+v -> %+v", existing, after)
+	}
+	e.wantEnqueued(t, ingest(existing.ID))
+}
+
+func TestVideoSummaryRejectsAnUnknownDestination(t *testing.T) {
+	e := newVideoEnv(t, false)
+	rec := e.postJSON("/summarize-video", `{"url":"https://youtu.be/KpILHX2D-AA","destination":"kindle"}`)
+	mustCode(t, rec, 400)
+	if e.count(t) != 0 {
+		t.Fatal("a row was made")
+	}
+}

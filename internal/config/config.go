@@ -33,6 +33,10 @@ type Config struct {
 	// video.YoutubeRedirectURI and video.YoutubeReauthURL.
 	YoutubeHost                                                 string
 	RulinkyHost, RulinkyToken, SlackSuccessURL, SlackFailureURL string
+	// ArticlesInboxURL and ArticlesInboxSecret are where summaries submitted
+	// with destination "articles" go: my-articles' POST /api/inbox and its
+	// READITSOON_WEBHOOK_SECRET.
+	ArticlesInboxURL, ArticlesInboxSecret string
 	// JobConcurrency is the number of background worker goroutines.
 	JobConcurrency int
 }
@@ -92,6 +96,8 @@ func FromEnv() Config {
 		YoutubeRedirectURI:  os.Getenv("YOUTUBE_REDIRECT_URI"), YoutubeReauthURL: os.Getenv("YOUTUBE_REAUTH_URL"),
 		RulinkyHost: os.Getenv("RULINKY_HOST"), RulinkyToken: os.Getenv("RULINKY_API_TOKEN"),
 		SlackSuccessURL: os.Getenv("SLACK_SUCCESS_WEBHOOK"), SlackFailureURL: os.Getenv("SLACK_FAILURE_WEBHOOK"),
-		JobConcurrency: getInt("JOB_CONCURRENCY", 3),
+		ArticlesInboxURL:    get("ARTICLES_INBOX_URL", "https://articles.chiq.me/api/inbox"),
+		ArticlesInboxSecret: os.Getenv("ARTICLES_INBOX_SECRET"),
+		JobConcurrency:      getInt("JOB_CONCURRENCY", 3),
 	}
 }

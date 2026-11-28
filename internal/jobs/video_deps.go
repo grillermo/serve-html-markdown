@@ -45,6 +45,12 @@ type LinkPublisher interface {
 	CreateLink(ctx context.Context, link, note string) (string, error)
 }
 
+// ArticlesPublisher pushes a finished summary to the articles inbox
+// (articles.chiq.me): *video.ArticlesInbox.
+type ArticlesPublisher interface {
+	Push(ctx context.Context, a video.Article) error
+}
+
 // Notifier posts to Slack: *video.SlackNotifier. It never fails.
 type Notifier interface {
 	Success(ctx context.Context, text string)
@@ -128,7 +134,11 @@ type VideoDeps struct {
 	NewUploader func(ctx context.Context) (Uploader, error)
 	Summarizer  Summarizer
 	Rulinky     LinkPublisher
-	Writer      PageWriter
+	// Articles receives the summaries of videos whose destination is
+	// "articles". Optional: when nil those videos fail with a configuration
+	// error (see NewArticlesPublisher).
+	Articles ArticlesPublisher
+	Writer   PageWriter
 
 	// VideosDir is the permanent store of downloads (config VideosDir), an
 	// absolute path. As in Ruby, downloads, and the .part files of an
@@ -285,6 +295,18 @@ func NewLinkPublisher(host, token string) LinkPublisher {
 	}
 	return c
 }
+
+// NewArticlesPublisher is the articles inbox at endpoint, or, when it is not
+// configured, a publisher that fails every push with the configuration error.
+func NewArticlesPublisher(endpoint, secret string) ArticlesPublisher {
+	c, err := video.NewArticlesInbox(endpoint, secret)
+	if err != nil {
+		return failingPublisher{err}
+	}
+	return c
+}
+
+func (f failingPublisher) Push(context.Context, video.Article) error { return f.err }
 
 type failingPublisher struct{ err error }
 

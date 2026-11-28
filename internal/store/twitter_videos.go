@@ -56,17 +56,19 @@ type TwitterVideo struct {
 	HTMLFilename      *string
 	RulinkyLinkID     *string
 	ErrorDetail       *string
-	CreatedAt         time.Time
-	UpdatedAt         time.Time
+	// Destination is DestinationRulinky or DestinationArticles.
+	Destination string
+	CreatedAt   time.Time
+	UpdatedAt   time.Time
 }
 
 const twitterVideoColumns = `id, source_url, status, caption_attempts, upload_completed_at, video_path, youtube_id,
-	youtube_title, html_filename, rulinky_link_id, error_detail, created_at, updated_at`
+	youtube_title, html_filename, rulinky_link_id, error_detail, destination, created_at, updated_at`
 
 func scanTwitterVideo(row pgx.Row) (*TwitterVideo, error) {
 	var v TwitterVideo
 	err := row.Scan(&v.ID, &v.SourceURL, &v.Status, &v.CaptionAttempts, &v.UploadCompletedAt, &v.VideoPath, &v.YoutubeID,
-		&v.YoutubeTitle, &v.HTMLFilename, &v.RulinkyLinkID, &v.ErrorDetail, &v.CreatedAt, &v.UpdatedAt)
+		&v.YoutubeTitle, &v.HTMLFilename, &v.RulinkyLinkID, &v.ErrorDetail, &v.Destination, &v.CreatedAt, &v.UpdatedAt)
 	if err != nil {
 		return nil, err
 	}
@@ -566,4 +568,27 @@ func ReleaseTwitterVideoClaim(ctx context.Context, db DB, id int64) (bool, error
 func AwaitingCaptionVideos(ctx context.Context, db DB, limit int) ([]TwitterVideo, error) {
 	return collectTwitterVideos(db.Query(ctx, `SELECT `+twitterVideoColumns+` FROM twitter_videos
 		WHERE status = 'awaiting_captions' ORDER BY id LIMIT $1`, limit))
+}
+
+// Destinations of a finished summary (twitter_videos.destination).
+const (
+	DestinationRulinky  = "rulinky"
+	DestinationArticles = "articles"
+)
+
+// SetTwitterVideoDestination stores where the video's summary goes. It leaves
+// updated_at alone: the ingest job leases the row on it, and a submission must
+// not make a row look held.
+func SetTwitterVideoDestination(ctx context.Context, db DB, id int64, destination string) error {
+	if destination != DestinationRulinky && destination != DestinationArticles {
+		return &InvalidTwitterVideoError{"destination", "is invalid"}
+	}
+	tag, err := db.Exec(ctx, `UPDATE twitter_videos SET destination = $2 WHERE id = $1`, id, destination)
+	if err != nil {
+		return err
+	}
+	if tag.RowsAffected() == 0 {
+		return ErrNotFound
+	}
+	return nil
 }

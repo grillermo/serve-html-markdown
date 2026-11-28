@@ -26,6 +26,7 @@ const (
 	msgVideoNotFound  = "Not found"
 	msgUnsupportedURL = ": send an x.com/twitter.com post or a YouTube video link"
 	msgInvalidURLText = "url must be valid text."
+	msgBadDestination = "destination must be \"rulinky\" or \"articles\""
 )
 
 // videoWriteTimeout bounds the writes of a submission that follow the first
@@ -88,13 +89,23 @@ func (s *Server) createVideoSummary(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	destination := strings.ToLower(strings.TrimSpace(params.get("destination")))
+	switch destination {
+	case "":
+		destination = store.DestinationRulinky
+	case store.DestinationRulinky, store.DestinationArticles:
+	default:
+		writeDetail(w, http.StatusBadRequest, msgBadDestination)
+		return
+	}
+
 	// From here the row may be written: finish even if the client goes away.
 	ctx, cancel := context.WithTimeout(context.WithoutCancel(r.Context()), videoWriteTimeout)
 	defer cancel()
 
 	var v *store.TwitterVideo
 	if youtubeID := video.YoutubeVideoID(rawURL); youtubeID != "" {
-		v, err = s.startYoutubeVideo(ctx, youtubeID)
+		v, err = s.startYoutubeVideo(ctx, youtubeID, destination)
 	} else {
 		var sourceURL string
 		if sourceURL, err = video.NormalizeTwitterURL(rawURL); err != nil {
@@ -102,7 +113,7 @@ func (s *Server) createVideoSummary(w http.ResponseWriter, r *http.Request) {
 			writeDetail(w, http.StatusBadRequest, err.Error()+msgUnsupportedURL)
 			return
 		}
-		v, err = s.startTwitterVideo(ctx, sourceURL)
+		v, err = s.startTwitterVideo(ctx, sourceURL, destination)
 	}
 	if err != nil {
 		s.serverFailure(w, r, err)
@@ -114,11 +125,15 @@ func (s *Server) createVideoSummary(w http.ResponseWriter, r *http.Request) {
 // startYoutubeVideo is create_from_youtube: the row for the watch link is
 // reset to awaiting_captions (or created so) and the first caption check is
 // queued. The returned row is the one just written.
-func (s *Server) startYoutubeVideo(ctx context.Context, youtubeID string) (*store.TwitterVideo, error) {
+func (s *Server) startYoutubeVideo(ctx context.Context, youtubeID, destination string) (*store.TwitterVideo, error) {
 	v, existed, err := store.StartYoutubeTwitterVideo(ctx, s.pool, video.YoutubeWatchURL(youtubeID), youtubeID)
 	if err != nil {
 		return nil, err
 	}
+	if err := store.SetTwitterVideoDestination(ctx, s.pool, v.ID, destination); err != nil {
+		return nil, err
+	}
+	v.Destination = destination
 	slog.Info("youtube video submitted", "id", v.ID, "retry", existed, "youtube_id", youtubeID)
 	if err := s.enqueueOnce(ctx, jobs.KindTwitterVideoCaptions, v.ID); err != nil {
 		return nil, err
@@ -128,11 +143,17 @@ func (s *Server) startYoutubeVideo(ctx context.Context, youtubeID string) (*stor
 
 // startTwitterVideo reuses the newest row for the tweet or creates a
 // "downloading" one, and queues what the row needs next (retryVideo).
-func (s *Server) startTwitterVideo(ctx context.Context, sourceURL string) (*store.TwitterVideo, error) {
+func (s *Server) startTwitterVideo(ctx context.Context, sourceURL, destination string) (*store.TwitterVideo, error) {
 	v, created, err := store.FindOrCreateTwitterVideo(ctx, s.pool, sourceURL)
 	if err != nil {
 		return nil, err
 	}
+	// Before any job is queued, so the job sees it; it leaves updated_at (the
+	// ingest lease) alone.
+	if err := store.SetTwitterVideoDestination(ctx, s.pool, v.ID, destination); err != nil {
+		return nil, err
+	}
+	v.Destination = destination
 	slog.Info("tweet video submitted", "id", v.ID, "retry", !created)
 	status, _, err := s.retryVideo(ctx, v)
 	if err != nil {

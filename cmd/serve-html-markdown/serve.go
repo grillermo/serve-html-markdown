@@ -174,6 +174,7 @@ func newRunner(cfg config.Config, pool *pgxpool.Pool) (*jobs.Runner, error) {
 		NewUploader: jobs.UploaderSource(pool, cfg.YoutubeClientID, cfg.YoutubeClientSecret, cfg.YoutubeRefreshToken),
 		Summarizer:  llm.NewSummarizer(llm.NewClient(cfg.SotaLLMsKey)),
 		Rulinky:     jobs.NewLinkPublisher(cfg.RulinkyHost, cfg.RulinkyToken),
+		Articles:    jobs.NewArticlesPublisher(cfg.ArticlesInboxURL, cfg.ArticlesInboxSecret),
 		Writer:      &files.HTMLWriter{Dir: cfg.FilesDir, DB: pool},
 		VideosDir:   cfg.VideosDir,
 		Host:        cfg.Host, YoutubeHost: cfg.YoutubeHost, YoutubeReauthURL: cfg.YoutubeReauthURL,

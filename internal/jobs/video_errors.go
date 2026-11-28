@@ -40,6 +40,7 @@ func rubyErrorClass(err error) string {
 		yt       *video.YoutubeError
 		ego      *video.EgoCookiesError
 		rulink   *video.RulinkyError
+		articles *video.ArticlesInboxError
 		sotaLLMs *llm.Error
 		pe       *panicError
 	)
@@ -58,6 +59,8 @@ func rubyErrorClass(err error) string {
 			return "RulinkyClient::ConfigurationError"
 		}
 		return "RulinkyClient::Error"
+	case errors.As(err, &articles):
+		return "ArticlesInbox::Error"
 	case errors.As(err, &sotaLLMs):
 		return "SotaLLMsSummarizer::Error"
 	case errors.Is(err, llm.ErrConfiguration):
@@ -85,6 +88,7 @@ func videoFailureDetail(err error) string {
 		yt       *video.YoutubeError
 		ego      *video.EgoCookiesError
 		rulink   *video.RulinkyError
+		articles *video.ArticlesInboxError
 		sotaLLMs *llm.Error
 		own      *detailError
 	)
@@ -97,6 +101,8 @@ func videoFailureDetail(err error) string {
 		return ego.Error()
 	case errors.As(err, &rulink):
 		return rulink.Error()
+	case errors.As(err, &articles):
+		return articles.Error()
 	case errors.As(err, &sotaLLMs):
 		return sotaLLMs.Error()
 	case errors.As(err, &own):

@@ -42,7 +42,7 @@ func TestSummarizerSummarizesTranscriptIntoTitleAndHTML(t *testing.T) {
 	if got.path != "/v1/chat/completions" {
 		t.Errorf("path = %q", got.path)
 	}
-	if got.body["model"] != "agy:gemini-3.8-flash-medium" {
+	if got.body["model"] != "agy:gemini-4-hydrogen-medium" {
 		t.Errorf("model = %v", got.body["model"])
 	}
 	if in := userContent(got.body); in != SummaryPrompt+"full transcript" {

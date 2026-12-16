@@ -47,7 +47,7 @@ const okResponse = `{"choices":[{"index":0,"message":{"role":"assistant","conten
 // Ruby: "formats content through the configured model" (request half).
 func TestGeneratePostsModelAndInputWithBearerKey(t *testing.T) {
 	srv, got := fakeEndpoint(t, 200, okResponse)
-	text, err := clientFor(srv, "sota-llms-key").Generate(context.Background(), Request{Model: "agy:gemini-3.8-flash-medium", Input: "hello"})
+	text, err := clientFor(srv, "sota-llms-key").Generate(context.Background(), Request{Model: "agy:gemini-4-hydrogen-medium", Input: "hello"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -63,7 +63,7 @@ func TestGeneratePostsModelAndInputWithBearerKey(t *testing.T) {
 	if got.contentType != "application/json" {
 		t.Errorf("Content-Type = %q", got.contentType)
 	}
-	want := `{"messages":[{"content":"hello","role":"user"}],"model":"agy:gemini-3.8-flash-medium"}`
+	want := `{"messages":[{"content":"hello","role":"user"}],"model":"agy:gemini-4-hydrogen-medium"}`
 	b, _ := json.Marshal(got.body)
 	if string(b) != want {
 		t.Errorf("body = %s, want %s ", b, want)
@@ -75,7 +75,7 @@ func TestGenerateDefaultsToTheFormatterModel(t *testing.T) {
 	if _, err := clientFor(srv, "k").Generate(context.Background(), Request{Input: "x"}); err != nil {
 		t.Fatal(err)
 	}
-	if got.body["model"] != "agy:gemini-3.8-flash-medium" {
+	if got.body["model"] != "agy:gemini-4-hydrogen-medium" {
 		t.Errorf("model = %v", got.body["model"])
 	}
 }

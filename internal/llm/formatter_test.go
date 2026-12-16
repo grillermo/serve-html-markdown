@@ -27,7 +27,7 @@ func TestFormatterSendsThePromptAndContent(t *testing.T) {
 	if got.auth != "Bearer sota-llms-key" || got.path != "/v1/chat/completions" {
 		t.Errorf("request = %s %s", got.path, got.auth)
 	}
-	if got.body["model"] != "agy:gemini-3.8-flash-medium" || userContent(got.body) != FormatPrompt+"source text" {
+	if got.body["model"] != "agy:gemini-4-hydrogen-medium" || userContent(got.body) != FormatPrompt+"source text" {
 		t.Errorf("body = %v", got.body)
 	}
 	if len(got.body) != 2 {

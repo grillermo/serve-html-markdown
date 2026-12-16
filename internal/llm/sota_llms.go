@@ -16,7 +16,7 @@ import (
 const (
 	// DefaultModel is the model used unless told otherwise: Gemini 3.8 Flash
 	// (medium) through Antigravity, served by sota-llms.
-	DefaultModel = "agy:gemini-3.8-flash-medium"
+	DefaultModel = "agy:gemini-4-hydrogen-medium"
 	// DefaultEndpoint is sota-llms' OpenAI-compatible chat completions.
 	DefaultEndpoint = "https://sota-llms.chiq.me/v1/chat/completions"
 	// DefaultTimeout is Net::HTTP's default open and read timeout (60 s), which

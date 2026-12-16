@@ -315,7 +315,7 @@ func TestExpandCallsSotaLLMs(t *testing.T) {
 	if err != nil || out != expandHTML {
 		t.Fatalf("got %q, %v", out, err)
 	}
-	if got.body["model"] != "agy:gemini-3.8-flash-medium" ||
+	if got.body["model"] != "agy:gemini-4-hydrogen-medium" ||
 		!strings.Contains(userContent(got.body), "Alpha beta.") || got.auth != "Bearer test-key" {
 		t.Errorf("request = %v %s", got.body, got.auth)
 	}

@@ -14,8 +14,6 @@ import (
 )
 
 const (
-	// DefaultModel is the model used unless told otherwise: Gemini 4 Hydrogen
-	// (medium) through Antigravity, served by sota-llms.
 	DefaultModel = "agy:gemini-4-hydrogen-medium"
 	// DefaultEndpoint is sota-llms' OpenAI-compatible chat completions.
 	DefaultEndpoint = "https://sota-llms.chiq.me/v1/chat/completions"
